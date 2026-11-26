@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DalAI Discovery Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a client discovery form that turns into a scoping calculator
+   IDEA a consultant's intake worksheet that totals itself at the end
+   PICTURE the result: a grid of sending mailboxes (needed vs available) with readiness meters
+   COLOUR white ground, ink, ultramarine lead, amber for gaps, green only for "ready"
+   TYPE Spectral for titles and big figures, Inter for everything else
+   LAYOUT laptop: step rail left, one calm form column; results: figures across, mailbox grid + meters, then detail. Phone: progress bar, one column */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#ecebf3);--mute:light-dark(#5d5f6b,#a4a6b8);--line:light-dark(#dfe0e6,#2a2c40);--panel:light-dark(#f5f6fa,#151728);--blue:light-dark(#1d2bd8,#7f8bff);--blue-soft:light-dark(#e8eafd,#1c2150);--amber:light-dark(#b45309,#f0a54a);--amber-soft:light-dark(#fdf1e3,#2e2214);--ok:light-dark(#0f7a4b,#4cc98d);--err:light-dark(#b42318,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Spectral,Georgia,serif;font-weight:500;letter-spacing:-.02em;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,4.4vw,48px)}
+h2{font-size:clamp(24px,3vw,32px)}
+h3{font-size:20px}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{border-bottom:1px solid var(--line)}
+.top p{color:var(--mute);max-width:62ch;margin:12px 0 0}
+.brand{font-weight:600;color:var(--blue);margin-bottom:10px;font-size:15px}
+.shell{display:grid;grid-template-columns:220px minmax(0,1fr);gap:48px;max-width:1240px;margin:0 auto}
+.rail{position:sticky;top:24px;align-self:start}
+.rail ol{list-style:none;margin:0;padding:0;border-left:2px solid var(--line)}
+.rail li button{all:unset;cursor:pointer;display:block;padding:9px 14px;margin-left:-2px;border-left:2px solid transparent;color:var(--mute);font-size:15px;width:100%}
+.rail li button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.rail li.on button{border-color:var(--blue);color:var(--ink);font-weight:600}
+.rail li.done button{color:var(--ink)}
+.rail li.done button::after{content:" ✓";color:var(--ok)}
+.bar{display:none;height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-bottom:20px}
+.bar i{display:block;height:100%;background:var(--blue);transition:width .3s}
+.col{max-width:760px}
+.stephead{margin-bottom:24px}
+.stephead small{color:var(--mute);font-size:14px}
+fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:24px 0}
+legend{font-weight:600;font-size:17px;padding:0;float:left;width:100%;margin-bottom:4px}
+legend+*{clear:both}
+.hint{color:var(--mute);font-size:14px;margin:0 0 12px}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:8px}
+.opt{position:relative;display:flex;align-items:center;gap:10px;min-height:46px;padding:10px 14px;border:1px solid var(--line);border-radius:8px;cursor:pointer;background:var(--bg);font-size:15px;line-height:1.3}
+.opt:hover{border-color:var(--blue)}
+.opt input{appearance:none;flex:none;width:18px;height:18px;margin:0;border:1.5px solid var(--mute);border-radius:4px;display:grid;place-content:center}
+.opt input[type=radio]{border-radius:50%}
+.opt input:checked{background:var(--blue);border-color:var(--blue)}
+.opt input:checked::after{content:"";width:6px;height:6px;border-radius:50%;background:#fff}
+.opt input[type=checkbox]:checked::after{width:5px;height:9px;border-radius:0;background:none;border:solid #fff;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+.opt:has(input:checked){border-color:var(--blue);background:var(--blue-soft)}
+.opt:has(input:focus-visible){outline:2px solid var(--blue);outline-offset:2px}
+.sub{margin-top:16px}
+.sub>label,.fld>label{display:block;font-size:14px;font-weight:500;margin-bottom:6px}
+.sub .opts{grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr))}
+input[type=text],input[type=email],input[type=date]{width:100%;font:16px Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:11px 12px;min-height:46px}
+input[type=text]:focus,input[type=email]:focus,input[type=date]:focus{outline:2px solid var(--blue);outline-offset:0;border-color:var(--blue)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px}
+.fld{margin-bottom:4px}
+.req{color:var(--err)}
+.err{color:var(--err);font-size:14px;margin-top:8px;display:none}
+.bad .err{display:block}
+.bad .opts .opt,.bad input[type=text],.bad input[type=email]{border-color:var(--err)}
+.nav{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:24px;margin-top:8px}
+.btn{font:600 16px Inter,system-ui,sans-serif;min-height:46px;padding:0 22px;border-radius:8px;border:1px solid var(--blue);background:var(--blue);color:#fff;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--blue)}
+.btn:focus-visible,.link:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.btn:disabled{opacity:.4;cursor:default}
+.link{all:unset;cursor:pointer;color:var(--blue);font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.note{font-size:14px;color:var(--mute)}
+.confirm{background:var(--panel);border-radius:10px;padding:16px 18px;margin:8px 0 20px;font-size:15px}
+/* results */
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:0;border-top:2px solid var(--ink);border-bottom:1px solid var(--line);margin:24px 0}
+.fig1{padding:16px 18px 18px 0}
+.fig1+.fig1{padding-left:18px;border-left:1px solid var(--line)}
+.fig1 b{display:block;font:500 clamp(34px,4.6vw,52px)/1 Spectral,Georgia,serif;letter-spacing:-.02em;white-space:nowrap}
+.fig1 span{display:block;font-size:14px;color:var(--mute);margin-top:6px}
+.fig1.warn b{color:var(--amber)}
+.res2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:40px;align-items:start}
+.panel{background:var(--panel);border-radius:12px;padding:22px}
+.boxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:8px;margin:18px 0 12px}
+.mb{aspect-ratio:1.25;border-radius:6px;border:1.5px solid var(--line);position:relative;background:var(--bg)}
+.mb::before{content:"";position:absolute;inset:22% 16% auto;height:34%;border:1.5px solid currentColor;border-top-width:0;border-radius:0 0 3px 3px;opacity:.0}
+.mb.need{background:var(--blue);border-color:var(--blue)}
+.mb.have{border-color:var(--ink)}
+.mb.gap{background:var(--amber-soft);border:1.5px dashed var(--amber)}
+.mb.need.have{box-shadow:inset 0 0 0 3px var(--bg),0 0 0 1.5px var(--ink)}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute)}
+.key i{display:inline-block;width:14px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+.verdict{font-size:16px;margin:14px 0 0}
+.meter{margin:0 0 18px}
+.meter .row{display:flex;justify-content:space-between;gap:12px;font-size:15px;font-weight:500}
+.meter .row b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.track{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin:6px 0 4px}
+.track i{display:block;height:100%;border-radius:5px;transition:width .4s}
+.meter small{color:var(--mute);font-size:13px}
+.asm{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:18px 28px;margin-top:12px}
+.asm label{display:flex;justify-content:space-between;gap:10px;font-size:14px;font-weight:500}
+.asm output{font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{width:100%;appearance:none;height:44px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:6px;background:var(--line);border-radius:3px}
+input[type=range]::-moz-range-track{height:6px;background:var(--line);border-radius:3px}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:22px;height:22px;border-radius:50%;background:var(--blue);border:3px solid var(--bg);margin-top:-8px;box-shadow:0 0 0 1px var(--blue)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--blue);border:3px solid var(--bg)}
+input[type=range]:focus-visible{outline:2px solid var(--blue)}
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px}
+ul.clean{margin:10px 0 0;padding-left:18px}
+ul.clean li{margin-bottom:6px}
+.tag{display:inline-block;font-size:13px;padding:2px 8px;border-radius:20px;background:var(--amber-soft);color:var(--amber);margin-left:6px;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px 9px 0;border-bottom:1px solid var(--line)}
+th{font-weight:600;width:42%}
+td{color:var(--ink)}
+details{border-top:1px solid var(--line);padding-top:14px;margin-top:24px}
+summary{cursor:pointer;font-weight:600}
+.actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:20px}
+.hide{display:none!important}
+@media(max-width:900px){.shell{grid-template-columns:minmax(0,1fr);gap:0}.rail{display:none}.bar{display:block}.res2,.cols3{grid-template-columns:minmax(0,1fr);gap:28px}}
+@media(max-width:600px){.grid2{grid-template-columns:minmax(0,1fr)}.fig1,.fig1+.fig1{padding:14px 0;border-left:0;border-top:1px solid var(--line)}.fig1:first-child{border-top:0}th{width:46%}table{font-size:14px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+  <div class="brand">DalAI</div>
+  <h1 id="title">AI sales engagement discovery</h1>
+  <p id="lede">Twenty short questions about your sales motion. At the end you get an instant scope estimate: sending volume, mailboxes needed, readiness and a likely go-live window. If you don't know an answer, choose "Not sure".</p>
+</div></header>
+
+<main class="band">
+  <div class="shell" id="formView">
+    <nav class="rail" aria-label="Sections"><ol id="rail"></ol></nav>
+    <div class="col">
+      <div class="bar" aria-hidden="true"><i id="prog"></i></div>
+      <form id="form" novalidate>
+        <div class="stephead"><small id="stepNo"></small><h2 id="stepTitle"></h2></div>
+        <div id="stepBody"></div>
+        <div class="nav">
+          <button type="button" class="btn ghost" id="back">Back</button>
+          <button type="button" class="link" id="sample">Fill sample answers</button>
+          <button type="submit" class="btn" id="next">Next</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <section class="wrap hide" id="resView" aria-live="polite">
+    <h2 id="rTitle"></h2>
+    <p class="note" id="rSub"></p>
+    <div class="figs" id="figs"></div>
+    <div class="res2">
+      <div class="panel">
+        <h3>Sending capacity</h3>
+        <div class="boxes" id="boxes"></div>
+        <div class="key"><span><i style="background:var(--blue)"></i>Mailboxes needed</span><span><i style="border:1.5px solid var(--ink)"></i>Mailboxes you have</span><span><i style="background:var(--amber-soft);border:1.5px dashed var(--amber)"></i>Shortfall</span></div>
+        <p class="verdict" id="verdict"></p>
+      </div>
+      <div>
+        <div id="meters"></div>
+        <h3 style="margin-top:8px">Adjust the planning assumptions</h3>
+        <div class="asm">
+          <div><label for="aCap">Safe cold emails per mailbox per day <output id="oCap"></output></label><input type="range" id="aCap" min="20" max="100" step="5"></div>
+          <div><label for="aReach">Share of database emailed each month <output id="oReach"></output></label><input type="range" id="aReach" min="5" max="100" step="5"></div>
+          <div><label for="aDays">Sending days per month <output id="oDays"></output></label><input type="range" id="aDays" min="16" max="30" step="1"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="cols3" style="margin-top:40px">
+      <div><h3>What drives the scope</h3><ul class="clean" id="drivers"></ul></div>
+      <div><h3>Warm / Hot lead rules</h3><ul class="clean" id="rules"></ul></div>
+      <div><h3>To confirm with DalAI</h3><ul class="clean" id="open"></ul></div>
+    </div>
+
+    <details open>
+      <summary>Your answers</summary>
+      <div class="scroll" style="margin-top:12px"><table><tbody id="ansTable"></tbody></table></div>
+    </details>
+    <details>
+      <summary>How this is calculated</summary>
+      <ul class="clean note">
+        <li>Contacts use the midpoint of the range you picked (Not sure = 5,000), reduced for data quality: clean 95%, partially verified 85%, duplicates/outdated 75%, needs cleaning 65%, not sure 75%.</li>
+        <li>Monthly emails = usable contacts × share emailed per month × (1 + follow-ups). Follow-ups come from question 14, capped at two. The default monthly share follows campaign frequency: weekly 100%, fortnightly 60%, monthly 35%, quarterly 15%, as required 20%.</li>
+        <li>Mailboxes needed = daily sends ÷ safe sends per mailbox (default 40 for warmed-up cold outreach).</li>
+        <li>Complexity adds points for personalisation depth, regions, languages, email system, CRM integration, routing, users and hosting/compliance needs. Below 35 is Essential scope, 35 to 60 Growth, above 60 Enterprise.</li>
+        <li>Go-live range starts at 2 weeks and grows with complexity, plus a week each for data cleaning, IT approval, private cloud and enterprise CRM integration.</li>
+      </ul>
+    </details>
+    <p class="note" style="margin-top:20px">Indicative estimate only. DalAI uses your answers to validate requirements, confirm technical feasibility and prepare the final scope, implementation plan and commercial proposal.</p>
+    <div class="actions">
+      <button type="button" class="btn" id="copy">Copy summary</button>
+      <button type="button" class="btn ghost" id="edit">Edit answers</button>
+      <span class="note">Paste the summary into an email to <a href="mailto:biswa@4thorbit.in">biswa@4thorbit.in</a></span>
+      <span class="note" id="copied" role="status"></span>
+    </div>
+  </section>
+</main>
+
+<script>
+{
+const NS='Not sure';
+const Q=[
+ {id:'q1',s:1,t:'Which best describes your business?',m:0,o:['Manufacturer','Importer / Distributor','Ingredient supplier','Trading company','Other'],subs:[{id:'q1o',l:'If Other, please specify',type:'text',when:'Other'}]},
+ {id:'q2',s:1,t:'Which industries do you currently serve?',m:1,o:['Pharmaceuticals','FMCG','Food & Beverage','Cosmetics / Personal Care','Nutraceuticals','Other']},
+ {id:'q3',s:1,t:'Where do you intend to run campaigns?',m:1,o:['India only','India + North America','India + Europe','Asia-Pacific','Middle East / Africa','5+ countries / Global'],subs:[{id:'q3c',l:'Countries to prioritise (if known)',type:'text'}]},
+ {id:'q4',s:1,t:'Who are your primary target recipients?',m:1,o:['Procurement / Purchase Heads','R&D / Product Development','CXOs / Business Owners','Sourcing / Supply Chain','Plant / Operations Heads','Other / Multiple roles']},
+ {id:'q5',s:2,t:'Where is your prospect database currently maintained?',m:1,o:['Excel / CSV','Google Sheets','CRM','ERP','Multiple sources',NS]},
+ {id:'q6',s:2,t:'Approximately how many unique prospect contacts do you have?',m:0,o:['Below 1,000','1,000–5,000','5,001–10,000','10,001–25,000','25,000+',NS]},
+ {id:'q7',s:2,t:'Which details are generally available for each prospect?',m:1,o:['Contact name','Designation','Company name','Business email','Country / location','Industry','Product interest','Previous email history']},
+ {id:'q8',s:2,t:'How would you describe the quality of your contact database?',m:0,o:['Mostly verified and clean','Partially verified','Contains duplicates / outdated records','Needs cleaning and verification',NS]},
+ {id:'q9',s:2,t:'How often do you expect to run email campaigns?',m:0,o:['Weekly','Fortnightly','Monthly','Quarterly','As and when required']},
+ {id:'q10',s:2,t:'How should prospects be segmented for campaigns?',m:1,o:['By country','By industry','By product / ingredient category','By job role / designation','Combination of the above',NS]},
+ {id:'q11',s:3,t:'What product information can you provide for AI email generation?',m:1,o:['Product catalogue','Technical specifications / TDS','Product brochures','Certifications','Website content','Existing sales presentations','All / most of these']},
+ {id:'q12',s:3,t:'What level of email personalisation do you expect?',m:0,o:['Basic (name and company)','Industry-specific messaging','Product-specific messaging','Prospect / company-specific context','Full contextual personalisation',NS]},
+ {id:'q13',s:3,t:'What email communication style do you prefer?',m:1,o:['Formal corporate','Technical / product-led','Consultative sales','Short and direct','Different by industry / audience'],subs:[{id:'q13l',l:'Preferred language',type:'one',o:['English only','English primarily, other languages if needed','Other'],req:1},{id:'q13lo',l:'Other language',type:'text',when13:'Other'}]},
+ {id:'q14',s:3,t:'How soon should follow-up emails be sent after the initial email?',m:1,o:['1st follow-up: 2–3 days','1st follow-up: 4–5 days','1st follow-up: 6–7 days','2nd follow-up: 5–7 days later','2nd follow-up: 8–10 days later','Intervals to be configured later'],note:'A maximum of two automated follow-ups is assumed.'},
+ {id:'q15',s:3,t:'Which email service does your company currently use?',m:0,o:['Google Workspace','Microsoft 365 / Outlook','Company-hosted email server','Other provider',NS],subs:[{id:'q15m',l:'Number of available sending mailboxes',type:'one',o:['1–2','3–5','6–10','More than 10',NS],req:1}]},
+ {id:'q16',s:4,t:'What should the AI use to classify a prospect as Warm or Hot?',m:1,o:['Request for pricing / quotation','Request for samples','Request for technical specifications','Request for meeting / discussion','Expressed purchase requirement','Any positive response','Criteria to be defined jointly']},
+ {id:'q17',s:4,t:'How should Warm and Hot leads be assigned to your sales team?',m:0,o:['By country / territory','By industry','By product category','Round-robin allocation','Manually by sales manager','Not decided']},
+ {id:'q18',s:4,t:'Which CRM do you currently use?',m:0,o:['Salesforce','HubSpot','Zoho CRM','Microsoft Dynamics','SAP / ERP-based CRM','Other CRM','No CRM',NS],subs:[{id:'q18e',l:'If known, CRM edition / version',type:'text'}]},
+ {id:'q19',s:5,t:'Who needs access to the campaign dashboard?',m:1,o:['Administrator','Sales Head / Manager','Sales Executives','Marketing Team','Senior Management','Other'],subs:[{id:'q19u',l:'Approximate number of sales users',type:'one',o:['1–5','6–10','11–20','More than 20'],req:1}]},
+ {id:'q20',s:5,t:'Do you have any specific IT, security or deployment requirements?',m:1,o:['Standard secure cloud hosting is sufficient','Hosting must be in India','Hosting in a specific country','Dedicated / private cloud required','Internal IT / security approval required','Specific compliance requirements','Not sure / To be confirmed'],subs:[{id:'q20g',l:'Preferred go-live timeline',type:'one',o:['2 weeks','3–4 weeks','1–2 months','Flexible'],req:1}]}
+];
+const STEPS=['Your details','Business & sales context','Lead database & operations','AI email generation & sending','Qualification & sales handover','Dashboard, security & deployment','Final confirmation'];
+const EXCL=[NS,'Not sure / To be confirmed','Intervals to be configured later','All / most of these','Standard secure cloud hosting is sufficient','Criteria to be defined jointly'];
+const today=new Date().toISOString().slice(0,10);
+let st={step:0,a:{},asm:null,done:0};
+try{const s=JSON.parse(localStorage.getItem('dalaiDisc')||'null');if(s&&s.a)st=s}catch(e){}
+const hd=window.claude?.hot?.data;if(hd&&hd.a)st=hd;
+window.claude?.hot?.snapshot?.(()=>st);
+const save=()=>{try{localStorage.setItem('dalaiDisc',JSON.stringify(st))}catch(e){}};
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const A=k=>st.a[k];
+const arr=k=>Array.isArray(st.a[k])?st.a[k]:(st.a[k]?[st.a[k]]:[]);
+
+function optHtml(name,o,multi){const v=st.a[name];const on=multi?(v||[]).includes(o):v===o;
+ return `<label class="opt"><input type="${multi?'checkbox':'radio'}" name="${name}" value="${esc(o)}"${on?' checked':''}>${esc(o)}</label>`}
+function textHtml(id,l,req,type){return `<div class="fld" data-f="${id}"><label for="${id}">${esc(l)}${req?' <span class="req">*</span>':''}</label><input type="${type||'text'}" id="${id}" name="${id}" value="${esc(A(id)||'')}"><div class="err">Please fill this in.</div></div>`}
+function qHtml(q,n){
+ const subs=(q.subs||[]).map(s=>{
+  if(s.type==='text'){const show=!s.when&&!s.when13||(s.when&&A(q.id)===s.when)||(s.when13&&A('q13l')===s.when13);
+   return `<div class="sub${show?'':' hide'}" data-sub="${s.id}">${textHtml(s.id,s.l)}</div>`}
+  return `<div class="sub" data-f="${s.id}"><label>${esc(s.l)}</label><div class="opts" role="radiogroup" aria-label="${esc(s.l)}">${s.o.map(o=>optHtml(s.id,o,0)).join('')}</div><div class="err">Please choose one.</div></div>`}).join('');
+ return `<fieldset data-f="${q.id}"><legend>${n}. ${esc(q.t)}</legend><p class="hint">${q.m?'Select all that apply':'Select one'}${q.note?'. '+esc(q.note):''}</p><div class="opts">${q.o.map(o=>optHtml(q.id,o,q.m)).join('')}</div><div class="err">Please pick ${q.m?'at least one option':'an option'}.</div>${subs}</fieldset>`}
+
+function render(){
+ const s=st.step;
+ $('rail').innerHTML=STEPS.map((t,i)=>`<li class="${i===s?'on':''}${i<s||st.done?' done':''}"><button type="button" data-go="${i}">${esc(t)}</button></li>`).join('');
+ $('prog').style.width=((s+1)/STEPS.length*100)+'%';
+ $('stepNo').textContent=`Step ${s+1} of ${STEPS.length}`;
+ $('stepTitle').textContent=STEPS[s];
+ let h='';
+ if(s===0){if(!A('date'))st.a.date=today;
+  h=`<div class="grid2">${textHtml('company','Company name',1)}${textHtml('website','Website')}${textHtml('contact','Contact person / designation',1)}${textHtml('email','Work email',0,'email')}${textHtml('date','Date',0,'date')}</div>`}
+ else if(s===6){h=`<div class="confirm">The information provided will be used by DalAI to validate requirements, confirm technical feasibility and prepare the final scope, implementation plan and commercial proposal.</div><div class="grid2">${textHtml('signName','Name and designation',1)}${textHtml('signature','Signature (type your full name)',1)}${textHtml('signDate','Date',0,'date')}</div>`;if(!A('signDate'))st.a.signDate=today}
+ else h=Q.filter(q=>q.s===s).map(q=>qHtml(q,Q.indexOf(q)+1)).join('');
+ $('stepBody').innerHTML=h;
+ if(s===0)$('date').value=A('date');if(s===6)$('signDate').value=A('signDate');
+ $('back').disabled=s===0;
+ $('next').textContent=s===6?'See my scope estimate':'Next';
+ $('sample').classList.toggle('hide',s!==0);
+}
+function setAns(el){
+ const n=el.name;
+ if(el.type==='checkbox'){let v=arr(n).slice();
+  if(el.checked){if(EXCL.includes(el.value))v=[el.value];else v=v.filter(x=>!EXCL.includes(x)).concat(el.value)}else v=v.filter(x=>x!==el.value);
+  st.a[n]=v;document.querySelectorAll(`input[name="${n}"]`).forEach(i=>i.checked=v.includes(i.value))}
+ else if(el.type==='radio'){st.a[n]=el.value;
+  const o=document.querySelector('[data-sub=q1o]');if(n==='q1'&&o)o.classList.toggle('hide',el.value!=='Other');
+  const l=document.querySelector('[data-sub=q13lo]');if(n==='q13l'&&l)l.classList.toggle('hide',el.value!=='Other')}
+ else st.a[n]=el.value;
+ el.closest('[data-f]')?.classList.remove('bad');save()}
+function validate(){
+ const s=st.step,bad=[];
+ const need=s===0?['company','contact']:s===6?['signName','signature']:[];
+ need.forEach(k=>{if(!String(A(k)||'').trim())bad.push(k)});
+ Q.filter(q=>q.s===s).forEach(q=>{if(!arr(q.id).length)bad.push(q.id);(q.subs||[]).forEach(x=>{if(x.req&&!A(x.id))bad.push(x.id)})});
+ document.querySelectorAll('.bad').forEach(e=>e.classList.remove('bad'));
+ bad.forEach(k=>document.querySelector(`[data-f="${k}"]`)?.classList.add('bad'));
+ if(bad.length){const f=document.querySelector('.bad');f.scrollIntoView({block:'center',behavior:'smooth'});f.querySelector('input')?.focus({preventScroll:true})}
+ return !bad.length}
+function go(i){st.step=i;save();render();$('formView').scrollIntoView({block:'start'});window.scrollTo(0,0)}
+
+/* ---------- calculator ---------- */
+const CONTACTS={'Below 1,000':800,'1,000–5,000':3000,'5,001–10,000':7500,'10,001–25,000':17500,'25,000+':30000,[NS]:5000};
+const QUAL={'Mostly verified and clean':.95,'Partially verified':.85,'Contains duplicates / outdated records':.75,'Needs cleaning and verification':.65,[NS]:.75};
+const REACH={'Weekly':100,'Fortnightly':60,'Monthly':35,'Quarterly':15,'As and when required':20};
+const HAVE={'1–2':2,'3–5':5,'6–10':10,'More than 10':11,[NS]:null};
+const GOLIVE={'2 weeks':2,'3–4 weeks':4,'1–2 months':8,'Flexible':null};
+const has=(k,v)=>arr(k).includes(v);
+const fmt=n=>Math.round(n).toLocaleString('en-IN');
+function calc(){
+ const asm=st.asm;
+ const contacts=CONTACTS[A('q6')]??5000, q=QUAL[A('q8')]??.75, usable=contacts*q;
+ const f=arr('q14');const later=f.includes('Intervals to be configured later');
+ const has1=f.some(x=>x.startsWith('1st')),has2=f.some(x=>x.startsWith('2nd'));
+ const fu=later||(!has1&&!has2)?2:has2?2:1;
+ const monthly=usable*asm.reach/100*(1+fu), daily=monthly/asm.days;
+ const need=Math.max(1,Math.ceil(daily/asm.cap)), have=HAVE[A('q15m')]??null;
+ // data readiness
+ const qp={'Mostly verified and clean':40,'Partially verified':30,'Contains duplicates / outdated records':18,'Needs cleaning and verification':12}[A('q8')]??15;
+ const fields=arr('q7');let fp=fields.length*3;if(!fields.includes('Business email'))fp-=10;
+ const sp=Math.max(0,...arr('q5').map(x=>({'CRM':16,'ERP':12,'Google Sheets':12,'Excel / CSV':10,'Multiple sources':8}[x]??4)));
+ const segp=has('q10',NS)?6:arr('q10').length?20:0;
+ const data=Math.max(0,Math.min(100,qp+fp+sp+segp));
+ const c11=arr('q11');const content=c11.includes('All / most of these')?100:Math.min(100,c11.length*20);
+ // complexity
+ const D=[];const add=(p,why)=>{if(p>0)D.push([p,why]);return p};
+ let cx=0;
+ cx+=add({'Basic (name and company)':2,'Industry-specific messaging':5,'Product-specific messaging':6,'Prospect / company-specific context':9,'Full contextual personalisation':12,[NS]:6}[A('q12')]||0,`${A('q12')||'Personalisation'} emails`);
+ const reg=arr('q3');cx+=add(reg.includes('5+ countries / Global')?10:Math.min(10,reg.length*2.5),reg.length>1||reg.includes('5+ countries / Global')?'Campaigns across several regions':'Single-region campaigns');
+ cx+=add({'English only':0,'English primarily, other languages if needed':4,'Other':6}[A('q13l')]||0,'Content in more than one language');
+ cx+=add(has('q13','Different by industry / audience')?3:0,'Tone that varies by audience');
+ cx+=add(arr('q2').length>2?3:0,`Messaging for ${arr('q2').length} industries`);
+ cx+=add({'Google Workspace':2,'Microsoft 365 / Outlook':2,'Company-hosted email server':8,'Other provider':6,[NS]:5}[A('q15')]||0,`Sending through ${A('q15')||'your email system'}`);
+ cx+=add({'Salesforce':12,'Microsoft Dynamics':12,'SAP / ERP-based CRM':15,'HubSpot':7,'Zoho CRM':7,'Other CRM':10,'No CRM':3,[NS]:8}[A('q18')]||0,A('q18')==='No CRM'?'No CRM: leads handed over by email/dashboard':`${A('q18')||'CRM'} integration`);
+ cx+=add({'By country / territory':6,'By industry':6,'By product category':6,'Round-robin allocation':4,'Manually by sales manager':2,'Not decided':4}[A('q17')]||0,`Lead routing: ${(A('q17')||'').toLowerCase()}`);
+ cx+=add(has('q16','Criteria to be defined jointly')?2:0,'Qualification criteria workshop');
+ cx+=add(({'1–5':2,'6–10':4,'11–20':6,'More than 20':8}[A('q19u')]||0)+(arr('q19').length>3?2:0),`${A('q19u')||''} sales users on the dashboard`);
+ const sec=arr('q20');const sp2=Math.min(20,sec.reduce((t,x)=>t+({'Hosting must be in India':4,'Hosting in a specific country':6,'Dedicated / private cloud required':10,'Internal IT / security approval required':4,'Specific compliance requirements':6,'Not sure / To be confirmed':3}[x]||0),0));
+ cx+=add(sp2,'Hosting, security and compliance requirements');
+ cx+=add(contacts>=25000?6:contacts>=10000?4:contacts>=5000?2:1,`${A('q6')||'Unknown'} contacts`);
+ cx=Math.min(100,Math.round(cx));
+ const tier=cx<35?'Essential':cx<=60?'Growth':'Enterprise';
+ let w=2+cx/100*5;const wx=[];
+ if(['Contains duplicates / outdated records','Needs cleaning and verification'].includes(A('q8'))){w+=1;wx.push('data cleaning')}
+ if(sec.includes('Internal IT / security approval required')){w+=1;wx.push('IT approval')}
+ if(sec.includes('Dedicated / private cloud required')){w+=1;wx.push('private cloud')}
+ if(['Salesforce','Microsoft Dynamics','SAP / ERP-based CRM'].includes(A('q18'))){w+=1;wx.push('enterprise CRM')}
+ const lo=Math.ceil(w),hi=lo+1,pref=GOLIVE[A('q20g')]??null;
+ D.sort((a,b)=>b[0]-a[0]);
+ return{contacts,usable,fu,monthly,daily,need,have,data,content,cx,tier,lo,hi,pref,wx,drivers:D.slice(0,5).map(d=>d[1])}}
+function defaultsAsm(){return{cap:40,reach:REACH[A('q9')]??35,days:22}}
+
+function results(){
+ if(!st.asm)st.asm=defaultsAsm();
+ const r=calc(),co=A('company')||'Your company';
+ $('rTitle').textContent=`${co}: ${r.tier} scope, live in about ${r.lo}–${r.hi} weeks`;
+ $('rSub').textContent=`Based on ${fmt(r.usable)} usable contacts (${A('q6')||'size not given'}), ${A('q9')?A('q9').toLowerCase()+' campaigns':'campaigns'} and ${r.fu} follow-up${r.fu>1?'s':''} per prospect.`;
+ const gap=r.have!=null&&r.need>r.have, tight=r.pref!=null&&r.lo>r.pref;
+ const F=[[fmt(r.monthly),'emails per month'],[fmt(r.daily),'sends per sending day'],[String(r.need),r.have==null?'mailboxes needed (you have: not sure)':`mailboxes needed (you have ${A('q15m')})`,gap],[`${r.lo}–${r.hi} wk`,r.pref==null?'estimated go-live':`estimated go-live (target ${A('q20g')})`,tight]];
+ $('figs').innerHTML=F.map(f=>`<div class="fig1${f[2]?' warn':''}"><b>${esc(f[0])}</b><span>${esc(f[1])}</span></div>`).join('');
+ const have=r.have??0,total=Math.min(40,Math.max(r.need,have));
+ $('boxes').innerHTML=Array.from({length:total},(_,i)=>{const n=i<r.need,h=i<have;return `<div class="mb${n?' need':''}${h?' have':''}${n&&!h&&r.have!=null?' gap':''}"></div>`}).join('')+(Math.max(r.need,have)>40?`<span class="note" style="align-self:center">+${Math.max(r.need,have)-40}</span>`:'');
+ document.querySelectorAll('.mb.gap').forEach(e=>e.classList.remove('need'));
+ $('verdict').textContent=r.have==null?`You need about ${r.need} warmed-up sending mailbox${r.need>1?'es':''}. Confirm how many you can make available.`:gap?`Shortfall of ${r.need-r.have} mailbox${r.need-r.have>1?'es':''}. Add mailboxes, slow the cadence or email a smaller share of the list each month.`:`Your ${A('q15m')} mailboxes cover this volume${r.have-r.need>0?' with room to grow':''}.`;
+ const col=v=>v>=70?'var(--ok)':v>=45?'var(--blue)':'var(--amber)';
+ const M=[['Data readiness',r.data,col(r.data),r.data>=70?'Ready to load and segment':r.data>=45?'Usable after a cleaning pass':'Needs cleaning and enrichment first'],
+  ['Content readiness',r.content,col(r.content),r.content>=70?'Enough material for AI-written emails':'More product material will improve personalisation'],
+  ['Implementation complexity',r.cx,'var(--ink)',`${r.tier} scope (Essential below 35, Growth 35–60, Enterprise above 60)`]];
+ $('meters').innerHTML=M.map(m=>`<div class="meter"><div class="row"><span>${m[0]}</span><b>${m[1]} / 100</b></div><div class="track"><i style="width:${m[1]}%;background:${m[2]}"></i></div><small>${esc(m[3])}</small></div>`).join('');
+ [['aCap','oCap',v=>v+' / day','cap'],['aReach','oReach',v=>v+'%','reach'],['aDays','oDays',v=>v+' days','days']].forEach(([i,o,f,k])=>{$(i).value=st.asm[k];$(o).textContent=f(st.asm[k])});
+ const dr=r.drivers.slice();if(r.wx.length)dr.push('Go-live adds time for '+r.wx.join(', '));
+ $('drivers').innerHTML=dr.map(d=>`<li>${esc(d)}</li>`).join('');
+ const ru=arr('q16');$('rules').innerHTML=(ru.length?ru:['Not answered']).map(x=>`<li>${esc(x)}</li>`).join('')+(A('q17')?`<li>Assigned: ${esc(A('q17').toLowerCase())}</li>`:'');
+ const opn=[];Q.forEach((q,i)=>{const v=arr(q.id).concat((q.subs||[]).map(s=>A(s.id)).filter(Boolean));if(v.some(x=>/^Not sure|Not decided|configured later|defined jointly/.test(x)))opn.push(`Q${i+1}: ${q.t}`)});
+ if(tight)opn.push(`Go-live target of ${A('q20g')} is shorter than the estimate`);
+ if(!arr('q7').includes('Business email'))opn.push('Business email is not available for every prospect');
+ $('open').innerHTML=(opn.length?opn:['Nothing open. All questions answered.']).map(x=>`<li>${esc(x)}</li>`).join('');
+ const rows=[['Company',A('company')],['Website',A('website')],['Contact',A('contact')],['Email',A('email')],['Date',A('date')]].concat(Q.flatMap((q,i)=>[[`${i+1}. ${q.t}`,arr(q.id).join(', ')]].concat((q.subs||[]).filter(s=>A(s.id)).map(s=>[s.l,A(s.id)])))).concat([['Confirmed by',A('signName')],['Signature',A('signature')],['Date signed',A('signDate')]]);
+ $('ansTable').innerHTML=rows.map(r2=>`<tr><th>${esc(r2[0])}</th><td>${esc(r2[1]||'—')}</td></tr>`).join('');
+ st.summary=`DalAI discovery: ${co}\nScope: ${r.tier} (complexity ${r.cx}/100), go-live ${r.lo}–${r.hi} weeks\nVolume: ${fmt(r.monthly)} emails/month, ${fmt(r.daily)}/day, ${r.need} mailboxes needed (have: ${A('q15m')||'n/a'})\nData readiness ${r.data}/100, content readiness ${r.content}/100\n\n`+rows.map(r2=>`${r2[0]}: ${r2[1]||'—'}`).join('\n');
+}
+function showResults(){st.done=1;st.asm=defaultsAsm();save();$('formView').classList.add('hide');$('resView').classList.remove('hide');$('lede').textContent='Your answers, turned into a working scope estimate. Move the assumptions to see how volume and mailboxes change.';results();window.scrollTo(0,0)}
+
+$('form').addEventListener('change',e=>{if(e.target.name)setAns(e.target)});
+$('form').addEventListener('input',e=>{if(/text|email|date/.test(e.target.type))setAns(e.target)});
+$('form').addEventListener('submit',e=>{e.preventDefault();if(!validate())return;st.step===6?showResults():go(st.step+1)});
+$('back').addEventListener('click',()=>{if(st.step>0)go(st.step-1)});
+$('rail').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const i=+b.dataset.go;if(i<=st.step||st.done||validate())go(i)});
+$('edit').addEventListener('click',()=>{$('resView').classList.add('hide');$('formView').classList.remove('hide');st.step=1;render();window.scrollTo(0,0)});
+['aCap','aReach','aDays'].forEach((id,i)=>$(id).addEventListener('input',e=>{st.asm[['cap','reach','days'][i]]=+e.target.value;save();results()}));
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(st.summary);$('copied').textContent='Copied.'}catch(e){$('copied').textContent='Copy was blocked. Select the answers table and copy it instead.'}});
+$('sample').addEventListener('click',()=>{st.a={company:'Example Ingredients Pvt Ltd',website:'example.com',contact:'Head of Exports',email:'',date:today,q1:'Ingredient supplier',q2:['Pharmaceuticals','Food & Beverage','Nutraceuticals'],q3:['India + Europe','Middle East / Africa'],q3c:'Germany, UAE',q4:['Procurement / Purchase Heads','R&D / Product Development'],q5:['Excel / CSV','CRM'],q6:'5,001–10,000',q7:['Contact name','Designation','Company name','Business email','Country / location','Industry'],q8:'Partially verified',q9:'Fortnightly',q10:['Combination of the above'],q11:['Product catalogue','Technical specifications / TDS','Certifications','Website content'],q12:'Product-specific messaging',q13:['Technical / product-led','Consultative sales'],q13l:'English only',q14:['1st follow-up: 4–5 days','2nd follow-up: 8–10 days later'],q15:'Google Workspace',q15m:'3–5',q16:['Request for pricing / quotation','Request for samples','Request for meeting / discussion'],q17:'By country / territory',q18:'Zoho CRM',q19:['Administrator','Sales Head / Manager','Sales Executives'],q19u:'6–10',q20:['Hosting must be in India','Internal IT / security approval required'],q20g:'3–4 weeks',signName:'Head of Exports',signature:'Sample Signatory',signDate:today};st.asm=null;save();render()});
+
+if(st.done&&st.step===6&&st.a.signature){showResults()}else render();
+}
+</script>
+</body>
+</html>
